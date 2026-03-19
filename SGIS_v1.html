@@ -1,0 +1,783 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>SGIS — Surveyor General Information System</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Instrument+Serif:ital@0;1&family=Plus+Jakarta+Sans:wght@400;500;600&display=swap" rel="stylesheet"/>
+<style>
+:root{
+  --forest:#0a1f13;--deep:#102b1a;--mid:#1a4028;--accent:#2d6a44;
+  --bright:#3d8f5f;--mint:#a8d5b5;--pale:#e8f5ec;--paler:#f4faf6;
+  --amber:#92400e;--amber-bg:#fffbeb;--red:#991b1b;--red-bg:#fef2f2;
+  --blue:#1e40af;--blue-bg:#eff6ff;--border:#d1e8d9;
+  --text:#0a1f13;--muted:#4a7060;--hint:#8aab96;
+  --surface:#ffffff;--bg:#f4faf6;
+  --mono:'IBM Plex Mono',monospace;
+  --serif:'Instrument Serif',serif;
+  --sans:'Plus Jakarta Sans',sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:var(--sans);background:var(--bg);color:var(--text);display:flex;min-height:100vh;font-size:14px;line-height:1.6;-webkit-font-smoothing:antialiased}
+::-webkit-scrollbar{width:5px;height:5px}::-webkit-scrollbar-track{background:transparent}::-webkit-scrollbar-thumb{background:var(--border);border-radius:99px}
+input,select,textarea{font-family:var(--sans);font-size:13px;color:var(--text);background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:0 12px;height:38px;outline:none;transition:border-color .15s,box-shadow .15s}
+input:focus,select:focus,textarea:focus{border-color:var(--bright);box-shadow:0 0 0 3px rgba(61,143,95,.12)}
+textarea{height:auto;padding:10px 12px;resize:vertical}
+input::placeholder,textarea::placeholder{color:var(--hint)}
+@keyframes fadeUp{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+table{width:100%;border-collapse:collapse}
+
+/* ── Sidebar ── */
+#sidebar{width:240px;min-height:100vh;background:var(--forest);display:flex;flex-direction:column;transition:width .25s cubic-bezier(.4,0,.2,1);overflow:hidden;flex-shrink:0;position:sticky;top:0;height:100vh}
+#sidebar.collapsed{width:64px}
+.brand{padding:20px 16px 16px;border-bottom:1px solid rgba(255,255,255,.07);display:flex;align-items:center;gap:12;min-height:72px}
+.brand-icon{width:36px;height:36px;border-radius:10px;background:var(--bright);display:flex;align-items:center;justify-content:center;flex-shrink:0;box-shadow:0 2px 8px rgba(61,143,95,.4)}
+.brand-icon svg{width:18px;height:18px;color:white;stroke:white;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.brand-text .sgis-name{font-family:var(--serif);font-size:19px;color:#a8d5b5;letter-spacing:-.3px;line-height:1.1;white-space:nowrap}
+.brand-text .sgis-sub{font-family:var(--mono);font-size:9px;color:rgba(168,213,181,.45);text-transform:uppercase;letter-spacing:.8px;white-space:nowrap}
+nav{flex:1;padding:12px 8px;display:flex;flex-direction:column;gap:2px}
+.nav-link{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:8px;cursor:pointer;border:1px solid transparent;transition:all .15s;text-decoration:none}
+.nav-link:hover{background:rgba(255,255,255,.05)}
+.nav-link.active{background:rgba(61,143,95,.2);border-color:rgba(61,143,95,.3)}
+.nav-icon svg{width:16px;height:16px;stroke:rgba(168,213,181,.4);fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
+.nav-link.active .nav-icon svg{stroke:#a8d5b5}
+.nav-label{font-size:13px;font-weight:500;color:rgba(232,245,236,.5);white-space:nowrap}
+.nav-link.active .nav-label{color:#e8f5ec}
+.nav-sub{font-size:10px;font-family:var(--mono);color:rgba(168,213,181,.28);white-space:nowrap}
+.nav-link.active .nav-sub{color:rgba(168,213,181,.6)}
+.sidebar-footer{padding:12px 8px;border-top:1px solid rgba(255,255,255,.07);display:flex;justify-content:space-between;align-items:center}
+.sidebar-ver{font-family:var(--mono);font-size:9px;color:rgba(168,213,181,.28);padding-left:4px}
+.toggle-btn{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.08);border-radius:6px;padding:6px;cursor:pointer;display:flex;align-items:center;justify-content:center;color:rgba(168,213,181,.5)}
+.toggle-btn svg{width:14px;height:14px;stroke:rgba(168,213,181,.5);fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#sidebar.collapsed .brand-text,#sidebar.collapsed .nav-label,#sidebar.collapsed .nav-sub,#sidebar.collapsed .sidebar-ver{display:none}
+#sidebar.collapsed .nav-link{justify-content:center;padding:10px}
+#sidebar.collapsed .sidebar-footer{justify-content:center}
+
+/* ── Main ── */
+#main{flex:1;display:flex;flex-direction:column;min-width:0}
+.page{display:none;flex:1;flex-direction:column}
+.page.active{display:flex}
+
+/* ── Page header ── */
+.page-header{background:var(--surface);border-bottom:1px solid var(--border);padding:22px 32px;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.ph-left h1{font-family:var(--serif);font-size:26px;font-weight:400;color:var(--forest);letter-spacing:-.3px;line-height:1.2;display:flex;align-items:center;gap:10px}
+.ph-badge{font-family:var(--mono);font-size:11px;font-weight:500;background:var(--pale);color:var(--accent);border:1px solid var(--border);border-radius:99px;padding:2px 10px}
+.ph-sub{font-size:13px;color:var(--muted);margin-top:3px}
+
+/* ── Buttons ── */
+.btn{display:inline-flex;align-items:center;gap:6px;font-family:var(--sans);font-weight:500;cursor:pointer;border-radius:8px;border:1px solid;transition:all .15s;font-size:13px;padding:8px 18px}
+.btn-primary{background:var(--accent);color:white;border-color:var(--accent)}
+.btn-primary:hover{background:var(--mid);border-color:var(--mid)}
+.btn-ghost{background:white;color:var(--accent);border-color:var(--border)}
+.btn-ghost:hover{background:var(--pale)}
+.btn-sm{padding:5px 12px;font-size:12px}
+.btn svg{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+
+/* ── Stat cards ── */
+.stats-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px}
+.stat-card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:16px 20px;animation:fadeUp .3s ease forwards}
+.stat-label{font-family:var(--mono);font-size:10px;text-transform:uppercase;letter-spacing:.6px;color:var(--hint);margin-bottom:8px}
+.stat-value{font-family:var(--serif);font-size:32px;color:var(--forest);line-height:1}
+.stat-sub{font-size:11px;color:var(--muted);margin-top:5px}
+
+/* ── Filter bar ── */
+.filter-bar{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.search-wrap{position:relative;flex:1;min-width:260px}
+.search-wrap svg{position:absolute;left:11px;top:50%;transform:translateY(-50%);pointer-events:none;width:14px;height:14px;stroke:var(--hint);fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.search-wrap input{padding-left:34px;width:100%}
+.filter-bar select{min-width:130px;height:38px;cursor:pointer}
+
+/* ── Table ── */
+.table-wrap{background:var(--surface);border:1px solid var(--border);border-radius:12px;overflow:hidden}
+.table-scroll{overflow-x:auto}
+thead th{background:var(--paler);border-bottom:1px solid var(--border);padding:10px 14px;text-align:left;font-family:var(--mono);font-size:10px;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);font-weight:500;white-space:nowrap}
+tbody tr{border-bottom:1px solid var(--border);transition:background .1s;cursor:pointer}
+tbody tr:last-child{border-bottom:none}
+tbody tr:hover{background:var(--paler)}
+tbody td{padding:11px 14px;vertical-align:middle}
+.plan-no{font-family:var(--mono);font-size:11px;color:var(--blue);font-weight:500}
+.reg-no{font-family:var(--mono);font-size:11px;color:var(--muted)}
+.pillar-tag{font-family:var(--mono);font-size:10px;background:var(--pale);color:var(--accent);border:1px solid var(--border);border-radius:4px;padding:1px 5px;display:inline-block;margin:1px}
+.pill{display:inline-block;padding:2px 10px;border-radius:99px;font-family:var(--mono);font-size:11px;font-weight:500}
+.pill-q1{background:#dbeafe;color:#1e40af}
+.pill-q2{background:#dcfce7;color:#166534}
+.pill-q3{background:#fef9c3;color:#854d0e}
+.pill-q4{background:#ede9fe;color:#5b21b6}
+.pill-complete{background:var(--pale);color:var(--accent)}
+.pill-pending{background:var(--amber-bg);color:var(--amber)}
+.pill-flagged{background:var(--red-bg);color:var(--red)}
+.empty-state{padding:56px;text-align:center;color:var(--hint);font-family:var(--mono);font-size:12px}
+
+/* ── Form ── */
+.form-card{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:28px 32px}
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px 24px}
+.field{display:flex;flex-direction:column;gap:5px}
+.field label{font-family:var(--mono);font-size:10px;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);font-weight:500}
+.field input,.field select,.field textarea{width:100%}
+.field-note{font-size:11px;color:var(--hint)}
+.sep{grid-column:1/-1;padding-top:8px}
+.sep-title{font-family:var(--serif);font-size:16px;color:var(--accent);margin-bottom:6px}
+.sep-line{height:1px;background:var(--border)}
+.span2{grid-column:1/-1}
+.upload-zone{border:2px dashed var(--border);border-radius:8px;padding:20px;text-align:center;background:var(--paler);cursor:pointer;transition:border-color .15s}
+.upload-zone:hover{border-color:var(--bright)}
+.upload-zone p{font-size:12px;color:var(--muted)}
+.upload-zone small{font-family:var(--mono);font-size:10px;color:var(--hint);margin-top:4px;display:block}
+.form-footer{margin-top:28px;padding-top:20px;border-top:1px solid var(--border);display:flex;justify-content:flex-end;gap:12px}
+
+/* ── Compare page ── */
+.cmp-search-card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:20px 24px;display:flex;flex-direction:column;gap:12px}
+.cmp-search-row{display:flex;gap:10px}
+.cmp-search-row input{flex:1;height:44px;font-family:var(--mono);font-size:13px;border-radius:10px;border:1.5px solid var(--border)}
+.cmp-search-row input:focus{border-color:var(--bright)}
+.cmp-search-row .btn{height:44px;padding:0 24px;font-size:14px}
+.quick-pills{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.quick-pill{font-family:var(--mono);font-size:11px;color:var(--blue);background:var(--blue-bg);border:1px solid #bfdbfe;border-radius:6px;padding:4px 10px;cursor:pointer;transition:all .15s}
+.quick-pill:hover{background:#dbeafe}
+.quick-label{font-size:11px;color:var(--hint)}
+.cmp-empty{text-align:center;padding:64px 20px;color:var(--hint)}
+.cmp-empty-icon svg{width:44px;height:44px;stroke:var(--border);fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;margin:0 auto 16px;display:block}
+.cmp-empty h3{font-family:var(--serif);font-size:18px;color:var(--text);margin-bottom:8px}
+.cmp-badges{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:4px}
+.cmp-badge{display:inline-flex;align-items:center;gap:5px;padding:4px 12px;border-radius:99px;font-size:12px;font-weight:500}
+.badge-flag{background:var(--red-bg);color:var(--red)}
+.badge-warn{background:var(--amber-bg);color:var(--amber)}
+.badge-ok{background:var(--pale);color:var(--accent)}
+.badge-info{background:var(--blue-bg);color:var(--blue)}
+.cmp-grid{background:var(--surface);border:1px solid var(--border);border-radius:12px;overflow:hidden}
+.cmp-col-heads{display:grid;grid-template-columns:minmax(110px,1fr) 2fr 38px 2fr}
+.cmp-col-head{padding:12px 16px;font-family:var(--mono);font-size:11px;font-weight:500;border-bottom:1px solid var(--border)}
+.cmp-col-head.field-head{background:var(--paler);color:var(--hint);font-size:10px;text-transform:uppercase;letter-spacing:.4px}
+.cmp-col-head.db1-head{background:#eff6ff;color:var(--blue)}
+.cmp-col-head.mid-head{background:var(--paler);border-bottom:1px solid var(--border)}
+.cmp-col-head.db2-head{background:#f0fdf4;color:#166534}
+.cmp-rows{display:grid;grid-template-columns:minmax(110px,1fr) 2fr 38px 2fr}
+.cmp-field{padding:9px 16px;background:var(--paler);border-bottom:1px solid var(--border);font-family:var(--mono);font-size:10px;text-transform:uppercase;letter-spacing:.4px;color:var(--muted);display:flex;align-items:center}
+.cmp-cell{padding:10px 16px;font-size:13px;border-bottom:1px solid var(--border);display:flex;align-items:center}
+.cmp-mid{display:flex;align-items:center;justify-content:center;border-bottom:1px solid var(--border)}
+.cmp-cell.neutral{}
+.cmp-cell.ok,.cmp-mid.ok{background:#f0fdf4;color:#166534}
+.cmp-cell.warn,.cmp-mid.warn{background:var(--amber-bg);color:var(--amber);font-weight:600}
+.cmp-cell.flag,.cmp-mid.flag{background:var(--red-bg);color:var(--red);font-weight:600}
+.cmp-icon svg{width:15px;height:15px;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.findings{border:1px solid var(--border);border-radius:12px;overflow:hidden;margin-top:16px}
+.findings-head{padding:12px 20px;background:var(--paler);border-bottom:1px solid var(--border);font-family:var(--mono);font-size:11px;text-transform:uppercase;letter-spacing:.5px;color:var(--muted)}
+.finding-row{display:flex;align-items:flex-start;gap:12px;padding:12px 20px;border-bottom:1px solid var(--border);font-size:13px}
+.finding-row:last-child{border-bottom:none}
+.f-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0;margin-top:5px}
+.f-dot-red{background:var(--red)}.f-dot-amber{background:#d97706}.f-dot-green{background:var(--bright)}
+
+/* ── Dashboard ── */
+.dash-grid{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.panel{background:var(--surface);border:1px solid var(--border);border-radius:12px;overflow:hidden}
+.panel-head{padding:14px 20px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between}
+.panel-head-left{display:flex;align-items:center;gap:8px;font-weight:600;font-size:13px}
+.panel-head svg{width:15px;height:15px;stroke:var(--accent);fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.panel-link{font-family:var(--mono);font-size:10px;color:var(--bright);text-decoration:none;cursor:pointer}
+.panel-row{padding:11px 20px;border-bottom:1px solid var(--border);cursor:pointer;transition:background .1s}
+.panel-row:last-child{border-bottom:none}
+.panel-row:hover{background:var(--paler)}
+.panel-row-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:2px}
+.bar-row{display:flex;align-items:center;justify-content:space-between;padding:13px 20px;border-bottom:1px solid var(--border)}
+.bar-row:last-child{border-bottom:none}
+.bar-row-left{display:flex;align-items:center;gap:10px;font-size:13px;font-weight:500}
+.bar-row-right{display:flex;align-items:center;gap:12px}
+.bar-bg{height:6px;width:120px;background:var(--pale);border-radius:99px;overflow:hidden}
+.bar-fill{height:100%;border-radius:99px;transition:width .6s ease}
+.bar-val{font-family:var(--mono);font-size:13px;font-weight:500;min-width:20px;text-align:right}
+.bar-icon svg{width:16px;height:16px;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.guide-box{background:var(--forest);border-radius:12px;padding:20px 24px;color:rgba(232,245,236,.8);font-size:13px}
+.guide-title{font-family:var(--serif);font-size:16px;color:#a8d5b5;margin-bottom:10px}
+.guide-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+.guide-step-label{font-family:var(--mono);font-size:10px;color:#a8d5b5;margin-bottom:4px}
+.guide-step-desc{font-size:12px;color:rgba(232,245,236,.55);line-height:1.5}
+.content-area{padding:28px 32px;display:flex;flex-direction:column;gap:20px}
+.result-count{font-family:var(--mono);font-size:11px;color:var(--hint)}
+.no-result{background:var(--red-bg);border:1px solid #fca5a5;border-radius:12px;padding:24px;text-align:center}
+.no-result-title{font-size:14px;color:var(--red);font-weight:500}
+.no-result-sub{font-size:12px;color:var(--muted);margin-top:6px}
+
+/* record number formatting */
+td.td-name{font-size:12px;font-weight:500;max-width:150px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+td.td-muted{font-size:12px;color:var(--muted);white-space:nowrap}
+td.td-mono{font-family:var(--mono);font-size:12px}
+td.td-loc{font-size:12px;color:var(--muted);max-width:160px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+</style>
+</head>
+<body>
+
+<!-- ══ SIDEBAR ══ -->
+<aside id="sidebar">
+  <div class="brand">
+   
+    <div class="brand-text">
+      <div class="sgis-name">SGIS</div>
+      <div class="sgis-sub">KW-GIS · Kwara State</div>
+    </div>
+  </div>
+  <nav>
+    <a class="nav-link active" onclick="showPage('dashboard')">
+      <span class="nav-icon"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg></span>
+      <div><div class="nav-label">Dashboard</div><div class="nav-sub">Overview &amp; stats</div></div>
+    </a>
+    <a class="nav-link" onclick="showPage('worklog')">
+      <span class="nav-icon"><svg viewBox="0 0 24 24"><path d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01"/></svg></span>
+      <div><div class="nav-label">Work Log</div><div class="nav-sub">Completed surveys</div></div>
+    </a>
+    <a class="nav-link" onclick="showPage('pillar')">
+      <span class="nav-icon"><svg viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 016.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 014 19.5v-15A2.5 2.5 0 016.5 2z"/></svg></span>
+      <div><div class="nav-label">Pillar Applications</div><div class="nav-sub">Pre-survey records</div></div>
+    </a>
+    <a class="nav-link" onclick="showPage('compare')">
+      <span class="nav-icon"><svg viewBox="0 0 24 24"><path d="M18 20V10M12 20V4M6 20v-6"/></svg></span>
+      <div><div class="nav-label">Compare Records</div><div class="nav-sub">Audit &amp; reconcile</div></div>
+    </a>
+  </nav>
+  <div class="sidebar-footer">
+    <span class="sidebar-ver">v1.0 · OSG Internal</span>
+    <button class="toggle-btn" onclick="toggleSidebar()">
+      <svg id="toggle-icon" viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></svg>
+    </button>
+  </div>
+</aside>
+
+<!-- ══ MAIN ══ -->
+<div id="main">
+
+<!-- ══════════ DASHBOARD ══════════ -->
+<div class="page active" id="page-dashboard">
+  <div class="page-header">
+    <div class="ph-left">
+      <h1>Dashboard</h1>
+      <p class="ph-sub">Office of the Surveyor General — Kwara State</p>
+    </div>
+  </div>
+  <div class="content-area">
+    <div class="stats-row" id="dash-stats"></div>
+    <div class="dash-grid">
+      <div class="panel">
+        <div class="panel-head">
+          <div class="panel-head-left"><svg viewBox="0 0 24 24"><path d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg>Recent work logs</div>
+          <a class="panel-link" onclick="showPage('worklog')">View all →</a>
+        </div>
+        <div id="dash-recent-wl"></div>
+      </div>
+      <div class="panel">
+        <div class="panel-head">
+          <div class="panel-head-left"><svg viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 016.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 014 19.5v-15A2.5 2.5 0 016.5 2z"/></svg>Application status</div>
+          <a class="panel-link" onclick="showPage('pillar')">View all →</a>
+        </div>
+        <div id="dash-status"></div>
+        <div style="padding:14px 20px;background:var(--paler);cursor:pointer" onclick="showPage('compare')">
+          <span style="color:var(--accent);font-size:13px;font-weight:500">Compare records for discrepancies →</span>
+        </div>
+      </div>
+    </div>
+    <div class="guide-box">
+      <div class="guide-title">Quick guide</div>
+      <div class="guide-grid">
+        <div><div class="guide-step-label">1. New survey job</div><div class="guide-step-desc">Create a Pillar Application when a surveyor requests pillar numbers before fieldwork.</div></div>
+        <div><div class="guide-step-label">2. Log completed plan</div><div class="guide-step-desc">Add a Work Log entry when the surveyor returns the finished, signed plan.</div></div>
+        <div><div class="guide-step-label">3. Compare &amp; audit</div><div class="guide-step-desc">Use Compare Records to automatically flag area or pillar count discrepancies.</div></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════ WORK LOG ══════════ -->
+<div class="page" id="page-worklog">
+  <div class="page-header">
+    <div class="ph-left">
+      <h1>Surveyor Work Log <span class="ph-badge" id="wl-badge">0 records</span></h1>
+      <p class="ph-sub">Completed survey plans — one record per submitted plan</p>
+    </div>
+    <button class="btn btn-primary" onclick="showForm('wl-form')">
+      <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg> Add Entry
+    </button>
+  </div>
+  <div class="content-area">
+    <div class="filter-bar">
+      <div class="search-wrap">
+        <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+        <input id="wl-search" placeholder="Search plan no., surveyor, owner, pillar number e.g. J6169AD..." oninput="renderWL()"/>
+      </div>
+      <select id="wl-qf" onchange="renderWL()" style="width:180px"><option value="">All quarters</option><option>Q1 — Jan to Mar</option><option>Q2 — Apr to Jun</option><option>Q3 — Jul to Sep</option><option>Q4 — Oct to Dec</option></select>
+      <select id="wl-yf" onchange="renderWL()" style="width:100px"><option value="">All years</option><option>2025</option><option>2024</option><option>2023</option><option>2022</option></select>
+      <select id="wl-lf" onchange="renderWL()" style="width:150px"><option value="">All LGAs</option></select>
+      <button class="btn btn-ghost btn-sm" onclick="exportCSV('wl')"><svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg> Export</button>
+    </div>
+    <div class="result-count" id="wl-count-label"></div>
+    <div class="table-wrap"><div class="table-scroll">
+      <table><thead><tr><th>Plan Number</th><th>Owner</th><th>Surveyor</th><th>Reg. No.</th><th>Pillar Numbers</th><th>Area (sqm)</th><th>Location</th><th>LGA</th><th>Quarter</th><th>Date Signed</th><th></th></tr></thead>
+      <tbody id="wl-tbody"></tbody></table>
+    </div></div>
+  </div>
+</div>
+
+<!-- ══════════ PILLAR APPS ══════════ -->
+<div class="page" id="page-pillar">
+  <div class="page-header">
+    <div class="ph-left">
+      <h1>Pillar Applications <span class="ph-badge" id="pa-badge">0 records</span></h1>
+      <p class="ph-sub">Pre-survey records — applications for pillar numbers before fieldwork begins</p>
+    </div>
+    <button class="btn btn-primary" onclick="showForm('pa-form')">
+      <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg> New Application
+    </button>
+  </div>
+  <div class="content-area">
+    <div class="filter-bar">
+      <div class="search-wrap">
+        <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+        <input id="pa-search" placeholder="Search plan no., surveyor, reg. no., pillar number e.g. J6169AD, firm..." oninput="renderPA()"/>
+      </div>
+      <select id="pa-qf" onchange="renderPA()" style="width:180px"><option value="">All quarters</option><option>Q1 — Jan to Mar</option><option>Q2 — Apr to Jun</option><option>Q3 — Jul to Sep</option><option>Q4 — Oct to Dec</option></select>
+      <select id="pa-yf" onchange="renderPA()" style="width:100px"><option value="">All years</option><option>2025</option><option>2024</option><option>2023</option><option>2022</option></select>
+      <select id="pa-sf" onchange="renderPA()" style="width:130px"><option value="">All statuses</option><option>Pending</option><option>Complete</option><option>Flagged</option></select>
+      <button class="btn btn-ghost btn-sm" onclick="exportCSV('pa')"><svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg> Export</button>
+    </div>
+    <div class="result-count" id="pa-count-label"></div>
+    <div class="table-wrap"><div class="table-scroll">
+      <table><thead><tr><th>Plan Number</th><th>Surveyor</th><th>Reg. No.</th><th>Firm</th><th>Pillars Req.</th><th>Pillar Numbers</th><th>Est. Area (sqm)</th><th>Location</th><th>LGA</th><th>Quarter</th><th>Date Applied</th><th>Status</th><th></th></tr></thead>
+      <tbody id="pa-tbody"></tbody></table>
+    </div></div>
+  </div>
+</div>
+
+<!-- ══════════ COMPARE ══════════ -->
+<div class="page" id="page-compare">
+  <div class="page-header">
+    <div class="ph-left">
+      <h1>Compare Records</h1>
+      <p class="ph-sub">Audit tool — match pillar applications against completed work logs</p>
+    </div>
+  </div>
+  <div class="content-area">
+    <div class="cmp-search-card">
+      <div style="font-family:var(--serif);font-size:16px;color:var(--forest)">Search by Plan Number or Pillar Number</div>
+      <div class="cmp-search-row">
+        <input id="cmp-input" placeholder="Enter plan number e.g. KW/3465/47/2024  or pillar e.g. J6169AD" onkeydown="if(event.key==='Enter')doCompare()"/>
+        <button class="btn btn-primary" onclick="doCompare()">
+          <svg viewBox="0 0 24 24" style="width:15px;height:15px;stroke:white;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round"><path d="M18 20V10M12 20V4M6 20v-6"/></svg> Compare
+        </button>
+      </div>
+      <div class="quick-pills" id="cmp-quick"></div>
+    </div>
+    <div id="cmp-result"></div>
+  </div>
+</div>
+
+<!-- ══════════ WL FORM MODAL ══════════ -->
+<div id="wl-form" style="display:none;position:fixed;inset:0;background:rgba(10,31,19,.5);z-index:200;overflow-y:auto;padding:40px 16px;align-items:flex-start;justify-content:center">
+  <div style="background:white;border-radius:14px;width:100%;max-width:700px;overflow:hidden;animation:fadeUp .2s ease">
+    <div style="background:var(--forest);padding:18px 24px;display:flex;align-items:center;justify-content:space-between">
+      <span style="font-family:var(--serif);font-size:18px;color:#a8d5b5">New Work Log Entry</span>
+      <button onclick="closeForm('wl-form')" style="background:none;border:none;color:rgba(168,213,181,.6);font-size:20px;cursor:pointer;line-height:1">✕</button>
+    </div>
+    <div style="padding:24px">
+      <form onsubmit="saveWL(event)" id="wlf">
+        <div class="form-grid">
+          <div class="sep span2"><div class="sep-title">Plan &amp; Surveyor</div><div class="sep-line"></div></div>
+          <div class="field span2"><label>Plan Number *</label><input required id="wlf-plan" placeholder="KW / 3465 / 47 / 2024" style="font-family:var(--mono)"/><span class="field-note">Format: KW / Serial / Reg.No. / Year</span></div>
+          <div class="field"><label>Surveyor Name *</label><input required id="wlf-surv" placeholder="Surv. Samuel O. Muyiwa"/></div>
+          <div class="field"><label>Surveyor Reg. No.</label><input id="wlf-reg" placeholder="47" style="font-family:var(--mono)"/></div>
+          <div class="field span2"><label>Firm Name</label><input id="wlf-firm" placeholder="Emmyfor Geo-Spot Surveys Limited"/></div>
+
+          <div class="sep span2"><div class="sep-title">Property Details</div><div class="sep-line"></div></div>
+          <div class="field span2"><label>Owner / Client Name *</label><input required id="wlf-owner" placeholder="Dr. Ishola Abdullahi Olaide"/></div>
+          <div class="field span2"><label>Location / Address *</label><input required id="wlf-addr" placeholder="Aliara Village, Asa Dam, Ilorin"/></div>
+          <div class="field"><label>LGA *</label><select required id="wlf-lga"><option value="">— Select —</option><option>Ilorin West</option><option>Ilorin East</option><option>Ilorin South</option><option>Moro</option><option>Asa</option><option>Offa</option><option>Oyun</option><option>Ifelodun</option><option>Irepodun</option><option>Ekiti</option><option>Isin</option><option>Baruten</option><option>Kaiama</option><option>Pategi</option><option>Edu</option><option>Other</option></select></div>
+          <div class="field"><label>Actual Area (sqm) *</label><input required type="number" step="0.001" id="wlf-area" placeholder="966.997" style="font-family:var(--mono)"/></div>
+
+          <div class="sep span2"><div class="sep-title">Pillar Information</div><div class="sep-line"></div></div>
+          <div class="field"><label>Pillar Prefix</label><input id="wlf-prefix" placeholder="SC/KW" style="font-family:var(--mono)"/></div>
+          <div class="field"><label>Pillars Used *</label><input required type="number" id="wlf-pcount" placeholder="4" style="font-family:var(--mono)"/></div>
+          <div class="field span2"><label>Pillar Numbers (comma-separated)</label><input id="wlf-pillars" placeholder="J6169AD, J6170AD, J6171AD, J6172AD" style="font-family:var(--mono);font-size:12px"/><span class="field-note">Enter each pillar separated by a comma</span></div>
+
+          <div class="sep span2"><div class="sep-title">Dates &amp; Quarter</div><div class="sep-line"></div></div>
+          <div class="field"><label>Quarter *</label><select required id="wlf-q"><option value="">— Select —</option><option>Q1 — Jan to Mar</option><option>Q2 — Apr to Jun</option><option>Q3 — Jul to Sep</option><option>Q4 — Oct to Dec</option></select></div>
+          <div class="field"><label>Year *</label><select required id="wlf-yr"><option>2025</option><option>2024</option><option>2023</option><option>2022</option></select></div>
+          <div class="field"><label>Date of Survey</label><input type="date" id="wlf-dos"/></div>
+          <div class="field"><label>Date Signed / Stamped</label><input type="date" id="wlf-dss"/></div>
+
+          <div class="sep span2"><div class="sep-title">Technical Data (optional)</div><div class="sep-line"></div></div>
+          <div class="field"><label>Coordinate System</label><input id="wlf-coord" placeholder="U.T.M. Zone 31 / Minna Datum"/></div>
+          <div class="field"><label>Scale</label><input id="wlf-scale" placeholder="1:500" style="font-family:var(--mono)"/></div>
+          <div class="field span2"><label>UTM Reference</label><input id="wlf-utm" placeholder="930 353.257 mN ; 671 744.034 mE" style="font-family:var(--mono);font-size:12px"/></div>
+        </div>
+        <div class="form-footer">
+          <button type="button" class="btn btn-ghost" onclick="closeForm('wl-form')">Cancel</button>
+          <button type="submit" class="btn btn-primary" style="min-width:140px">
+            <svg viewBox="0 0 24 24"><path d="M19 21H5a2 2 0 01-2-2V5a2 2 0 012-2h11l5 5v11a2 2 0 01-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg> Save Entry
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════ PA FORM MODAL ══════════ -->
+<div id="pa-form" style="display:none;position:fixed;inset:0;background:rgba(10,31,19,.5);z-index:200;overflow-y:auto;padding:40px 16px;align-items:flex-start;justify-content:center">
+  <div style="background:white;border-radius:14px;width:100%;max-width:700px;overflow:hidden;animation:fadeUp .2s ease">
+    <div style="background:var(--forest);padding:18px 24px;display:flex;align-items:center;justify-content:space-between">
+      <span style="font-family:var(--serif);font-size:18px;color:#a8d5b5">New Pillar Application</span>
+      <button onclick="closeForm('pa-form')" style="background:none;border:none;color:rgba(168,213,181,.6);font-size:20px;cursor:pointer;line-height:1">✕</button>
+    </div>
+    <div style="padding:24px">
+      <form onsubmit="savePA(event)" id="paf">
+        <div class="form-grid">
+          <div class="sep span2"><div class="sep-title">Plan &amp; Surveyor</div><div class="sep-line"></div></div>
+          <div class="field span2"><label>Plan Number *</label><input required id="paf-plan" placeholder="KW / 3468 / 47 / 2025" style="font-family:var(--mono)"/><span class="field-note">Format: KW / Serial / Reg.No. / Year</span></div>
+          <div class="field"><label>Surveyor Name *</label><input required id="paf-surv" placeholder="Surv. Samuel O. Muyiwa"/></div>
+          <div class="field"><label>Surveyor Reg. No.</label><input id="paf-reg" placeholder="47" style="font-family:var(--mono)"/></div>
+          <div class="field span2"><label>Firm Name</label><input id="paf-firm" placeholder="Emmyfor Geo-Spot Surveys Limited"/></div>
+
+          <div class="sep span2"><div class="sep-title">Pillar Request</div><div class="sep-line"></div></div>
+          <div class="field"><label>Pillar Prefix</label><input id="paf-prefix" placeholder="SC/KW" style="font-family:var(--mono)"/></div>
+          <div class="field"><label>Pillars Requested *</label><input required type="number" id="paf-pcount" placeholder="4" style="font-family:var(--mono)"/></div>
+          <div class="field span2"><label>Pillar Numbers Requested</label><input id="paf-pillars" placeholder="J6169AD, J6170AD, J6171AD, J6172AD" style="font-family:var(--mono);font-size:12px"/></div>
+
+          <div class="sep span2"><div class="sep-title">Property &amp; Location</div><div class="sep-line"></div></div>
+          <div class="field"><label>Estimated Area (sqm) *</label><input required type="number" step="0.001" id="paf-area" placeholder="1050.000" style="font-family:var(--mono)"/></div>
+          <div/>
+          <div class="field"><label>Location / Address *</label><input required id="paf-addr" placeholder="Aliara Village, Asa Dam, Ilorin"/></div>
+          <div class="field"><label>LGA *</label><select required id="paf-lga"><option value="">— Select —</option><option>Ilorin West</option><option>Ilorin East</option><option>Ilorin South</option><option>Moro</option><option>Asa</option><option>Offa</option><option>Oyun</option><option>Ifelodun</option><option>Irepodun</option><option>Ekiti</option><option>Isin</option><option>Baruten</option><option>Kaiama</option><option>Pategi</option><option>Edu</option><option>Other</option></select></div>
+
+          <div class="sep span2"><div class="sep-title">Quarter &amp; Date</div><div class="sep-line"></div></div>
+          <div class="field"><label>Quarter *</label><select required id="paf-q"><option value="">— Select —</option><option>Q1 — Jan to Mar</option><option>Q2 — Apr to Jun</option><option>Q3 — Jul to Sep</option><option>Q4 — Oct to Dec</option></select></div>
+          <div class="field"><label>Year *</label><select required id="paf-yr"><option>2025</option><option>2024</option><option>2023</option><option>2022</option></select></div>
+          <div class="field"><label>Date of Application</label><input type="date" id="paf-date"/></div>
+          <div/>
+        </div>
+        <div class="form-footer">
+          <button type="button" class="btn btn-ghost" onclick="closeForm('pa-form')">Cancel</button>
+          <button type="submit" class="btn btn-primary" style="min-width:160px">
+            <svg viewBox="0 0 24 24"><path d="M19 21H5a2 2 0 01-2-2V5a2 2 0 012-2h11l5 5v11a2 2 0 01-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg> Save Application
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+</div><!-- end #main -->
+<script>
+// ══ DATA STORE ══
+let pillarApps = [
+  {id:'pa-001',planNumber:'KW/3465/47/2024',surveyorName:'Surv. Samuel O. Muyiwa',surveyorRegNo:'47',firmName:'Emmyfor Geo-Spot Surveys Ltd',pillarPrefix:'SC/KW',pillarsRequested:4,pillarNumbers:['J6169AD','J6170AD','J6171AD','J6172AD'],estimatedArea:1050,location:'Aliara Village, Asa Dam, Ilorin',lga:'Ilorin West',quarter:'Q1 — Jan to Mar',year:2024,dateApplied:'2024-01-08',status:'Complete'},
+  {id:'pa-002',planNumber:'KW/3466/23/2024',surveyorName:'Surv. Aisha Bello',surveyorRegNo:'23',firmName:'Bello & Associates Surveys',pillarPrefix:'SC/KW',pillarsRequested:6,pillarNumbers:['J6200AD','J6201AD','J6202AD','J6203AD','J6204AD','J6205AD'],estimatedArea:2400,location:'Plot 14, GRA Layout, Ilorin',lga:'Ilorin South',quarter:'Q1 — Jan to Mar',year:2024,dateApplied:'2024-02-12',status:'Pending'},
+  {id:'pa-003',planNumber:'KW/3467/89/2024',surveyorName:'Surv. Emeka Okonkwo',surveyorRegNo:'89',firmName:'Okonkwo Geo Services',pillarPrefix:'SC/KW',pillarsRequested:8,pillarNumbers:['J6300AD','J6301AD','J6302AD','J6303AD','J6304AD','J6305AD','J6306AD','J6307AD'],estimatedArea:5200,location:'Tanke Area, Ilorin',lga:'Ilorin East',quarter:'Q2 — Apr to Jun',year:2024,dateApplied:'2024-04-03',status:'Flagged'},
+  {id:'pa-004',planNumber:'KW/3468/55/2024',surveyorName:'Surv. Fatima Al-Hassan',surveyorRegNo:'55',firmName:'Al-Hassan Survey Partners',pillarPrefix:'SC/KW',pillarsRequested:3,pillarNumbers:['J6400AD','J6401AD','J6402AD'],estimatedArea:720,location:'Offa Road, Kwara South',lga:'Offa',quarter:'Q3 — Jul to Sep',year:2024,dateApplied:'2024-07-15',status:'Pending'},
+  {id:'pa-005',planNumber:'KW/3469/31/2025',surveyorName:'Surv. Biodun Adeleke',surveyorRegNo:'31',firmName:'Adeleke & Sons Geo-Survey',pillarPrefix:'SC/KW',pillarsRequested:5,pillarNumbers:['J6500AD','J6501AD','J6502AD','J6503AD','J6504AD'],estimatedArea:1800,location:'Fate Road Extension, Ilorin',lga:'Ilorin West',quarter:'Q1 — Jan to Mar',year:2025,dateApplied:'2025-01-20',status:'Pending'},
+];
+
+let workLogs = [
+  {id:'wl-001',planNumber:'KW/3465/47/2024',ownerName:'Dr. Ishola Abdullahi Olaide',surveyorName:'Surv. Samuel O. Muyiwa',surveyorRegNo:'47',firmName:'Emmyfor Geo-Spot Surveys Ltd',pillarPrefix:'SC/KW',pillarsUsed:4,pillarNumbers:['J6169AD','J6170AD','J6171AD','J6172AD'],actualArea:966.997,location:'Aliara Village, Asa Dam, Ilorin',lga:'Ilorin West',coordinateSystem:'U.T.M. Zone 31 / Minna Datum',utmReference:'930 353.257 mN ; 671 744.034 mE',scale:'1:500',quarter:'Q1 — Jan to Mar',year:2024,dateOfSurvey:'2024-02-14',dateSigned:'2024-02-20'},
+  {id:'wl-002',planNumber:'KW/3467/89/2024',ownerName:'Alhaji Musa Aliyu',surveyorName:'Surv. Emeka Okonkwo',surveyorRegNo:'89',firmName:'Okonkwo Geo Services',pillarPrefix:'SC/KW',pillarsUsed:6,pillarNumbers:['J6300AD','J6301AD','J6302AD','J6303AD','J6304AD','J6305AD'],actualArea:4850,location:'Tanke Area, Ilorin',lga:'Ilorin East',coordinateSystem:'U.T.M. Zone 31 / Minna Datum',utmReference:'930 800.100 mN ; 672 100.500 mE',scale:'1:1000',quarter:'Q2 — Apr to Jun',year:2024,dateOfSurvey:'2024-05-10',dateSigned:'2024-05-18'},
+  {id:'wl-003',planNumber:'KW/3469/31/2025',ownerName:'Mrs. Chidinma Osei',surveyorName:'Surv. Biodun Adeleke',surveyorRegNo:'31',firmName:'Adeleke & Sons Geo-Survey',pillarPrefix:'SC/KW',pillarsUsed:4,pillarNumbers:['J6500AD','J6501AD','J6502AD','J6503AD'],actualArea:1620,location:'Fate Road Extension, Ilorin',lga:'Ilorin West',coordinateSystem:'U.T.M. Zone 31',utmReference:'930 900.000 mN ; 672 200.000 mE',scale:'1:500',quarter:'Q1 — Jan to Mar',year:2025,dateOfSurvey:'2025-02-05',dateSigned:'2025-02-12'},
+];
+
+// ══ NAV ══
+const sidebarOpen = {v:true};
+function showPage(id) {
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.nav-link').forEach(n=>n.classList.remove('active'));
+  document.getElementById('page-'+id).classList.add('active');
+  const map={dashboard:0,worklog:1,pillar:2,compare:3};
+  document.querySelectorAll('.nav-link')[map[id]]?.classList.add('active');
+  if(id==='worklog') renderWL();
+  if(id==='pillar') renderPA();
+  if(id==='dashboard') renderDash();
+  if(id==='compare') renderQuickPills();
+}
+function toggleSidebar() {
+  const s=document.getElementById('sidebar');
+  sidebarOpen.v=!sidebarOpen.v;
+  s.classList.toggle('collapsed',!sidebarOpen.v);
+}
+
+// ══ HELPERS ══
+function qPill(q){if(q.startsWith('Q1'))return'pill-q1';if(q.startsWith('Q2'))return'pill-q2';if(q.startsWith('Q3'))return'pill-q3';return'pill-q4';}
+function statusPill(s){return s==='Complete'?'pill-complete':s==='Pending'?'pill-pending':'pill-flagged';}
+function pillars(arr){return arr.map(p=>`<span class="pillar-tag">${p}</span>`).join('');}
+function uid(){return 'r-'+Date.now()+'-'+Math.random().toString(36).slice(2,6);}
+
+// ══ MODALS ══
+function showForm(id){const el=document.getElementById(id);el.style.display='flex';}
+function closeForm(id){document.getElementById(id).style.display='none';}
+
+// ══ DASHBOARD ══
+function renderDash(){
+  const total=pillarApps.length+workLogs.length;
+  const pending=pillarApps.filter(p=>p.status==='Pending').length;
+  const flagged=pillarApps.filter(p=>p.status==='Flagged').length;
+  const complete=pillarApps.filter(p=>p.status==='Complete').length;
+  document.getElementById('dash-stats').innerHTML=`
+    <div class="stat-card" style="border-top:3px solid var(--accent)"><div class="stat-label">Total Records</div><div class="stat-value">${total}</div><div class="stat-sub">All databases</div></div>
+    <div class="stat-card" style="border-top:3px solid var(--bright)"><div class="stat-label">Work Logs</div><div class="stat-value">${workLogs.length}</div><div class="stat-sub">Completed surveys</div></div>
+    <div class="stat-card" style="border-top:3px solid #0891b2"><div class="stat-label">Pillar Applications</div><div class="stat-value">${pillarApps.length}</div><div class="stat-sub">Pre-survey records</div></div>
+    <div class="stat-card" style="border-top:3px solid var(--amber)"><div class="stat-label">Pending</div><div class="stat-value">${pending}</div><div class="stat-sub">Awaiting completion</div></div>
+    <div class="stat-card" style="border-top:3px solid var(--red)"><div class="stat-label">Flagged</div><div class="stat-value">${flagged}</div><div class="stat-sub">Need attention</div></div>`;
+  const recent=[...workLogs].slice(-5).reverse();
+  document.getElementById('dash-recent-wl').innerHTML=recent.map(w=>`
+    <div class="panel-row" onclick="showPage('worklog')">
+      <div class="panel-row-top">
+        <span style="font-family:var(--mono);font-size:11px;color:var(--blue);font-weight:500">${w.planNumber}</span>
+        <span style="font-family:var(--mono);font-size:10px;color:var(--hint)">${w.dateSigned||''}</span>
+      </div>
+      <div style="font-size:12px;font-weight:500;margin-bottom:1px">${w.ownerName}</div>
+      <div style="font-size:11px;color:var(--muted)">${w.location} · ${w.actualArea.toLocaleString()} sqm</div>
+    </div>`).join('');
+  const T=pillarApps.length||1;
+  document.getElementById('dash-status').innerHTML=`
+    <div class="bar-row"><div class="bar-row-left"><div class="bar-icon" style="color:var(--accent)"><svg viewBox="0 0 24 24"><path d="M22 11.08V12a10 10 0 11-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg></div>Complete</div><div class="bar-row-right"><div class="bar-bg"><div class="bar-fill" style="width:${(complete/T*100).toFixed(0)}%;background:var(--accent)"></div></div><span class="bar-val" style="color:var(--accent)">${complete}</span></div></div>
+    <div class="bar-row"><div class="bar-row-left"><div class="bar-icon" style="color:var(--amber)"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg></div>Pending</div><div class="bar-row-right"><div class="bar-bg"><div class="bar-fill" style="width:${(pending/T*100).toFixed(0)}%;background:var(--amber)"></div></div><span class="bar-val" style="color:var(--amber)">${pending}</span></div></div>
+    <div class="bar-row" style="border-bottom:none"><div class="bar-row-left"><div class="bar-icon" style="color:var(--red)"><svg viewBox="0 0 24 24"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg></div>Flagged</div><div class="bar-row-right"><div class="bar-bg"><div class="bar-fill" style="width:${(flagged/T*100).toFixed(0)}%;background:var(--red)"></div></div><span class="bar-val" style="color:var(--red)">${flagged}</span></div></div>`;
+}
+
+// ══ WORK LOG ══
+function renderWL(){
+  const s=(document.getElementById('wl-search').value||'').toLowerCase();
+  const q=document.getElementById('wl-qf').value;
+  const y=document.getElementById('wl-yf').value;
+  const l=document.getElementById('wl-lf').value;
+  const f=workLogs.filter(w=>{
+    const ms=!s||w.planNumber.toLowerCase().includes(s)||w.ownerName.toLowerCase().includes(s)||w.surveyorName.toLowerCase().includes(s)||w.surveyorRegNo.toLowerCase().includes(s)||(w.pillarNumbers||[]).some(p=>p.toLowerCase().includes(s))||w.location.toLowerCase().includes(s)||(w.firmName||'').toLowerCase().includes(s);
+    return ms&&(!q||w.quarter===q)&&(!y||w.year===Number(y))&&(!l||w.lga===l);
+  });
+  document.getElementById('wl-badge').textContent=workLogs.length+' records';
+  document.getElementById('wl-count-label').textContent=`Showing ${f.length} of ${workLogs.length} records`;
+  // populate LGA filter
+  const lgas=[...new Set(workLogs.map(w=>w.lga))];
+  const lf=document.getElementById('wl-lf');
+  if(lf.options.length<=1){lgas.forEach(lg=>{const o=document.createElement('option');o.textContent=lg;lf.appendChild(o);});}
+  document.getElementById('wl-tbody').innerHTML=f.length===0
+    ?'<tr><td colspan="11" class="empty-state">No records match your filters</td></tr>'
+    :f.map((w,i)=>`<tr style="animation:fadeUp .2s ease ${i*25}ms both">
+      <td><span class="plan-no">${w.planNumber}</span></td>
+      <td class="td-name">${w.ownerName}</td>
+      <td class="td-muted" style="white-space:nowrap">${w.surveyorName}</td>
+      <td><span class="reg-no">${w.surveyorRegNo||'—'}</span></td>
+      <td>${pillars(w.pillarNumbers||[])}</td>
+      <td class="td-mono">${w.actualArea.toLocaleString()}</td>
+      <td class="td-loc">${w.location}</td>
+      <td class="td-muted">${w.lga}</td>
+      <td><span class="pill ${qPill(w.quarter)}">${w.quarter.split(' ')[0]}</span></td>
+      <td class="td-muted" style="font-family:var(--mono);font-size:11px">${w.dateSigned||'—'}</td>
+      <td><button class="btn btn-ghost btn-sm" onclick="quickCompare('${w.planNumber}')"><svg viewBox="0 0 24 24"><path d="M18 20V10M12 20V4M6 20v-6"/></svg> Compare</button></td>
+    </tr>`).join('');
+}
+
+// ══ PILLAR APPS ══
+function renderPA(){
+  const s=(document.getElementById('pa-search').value||'').toLowerCase();
+  const q=document.getElementById('pa-qf').value;
+  const y=document.getElementById('pa-yf').value;
+  const st=document.getElementById('pa-sf').value;
+  const f=pillarApps.filter(p=>{
+    const ms=!s||p.planNumber.toLowerCase().includes(s)||p.surveyorName.toLowerCase().includes(s)||p.surveyorRegNo.toLowerCase().includes(s)||(p.pillarNumbers||[]).some(n=>n.toLowerCase().includes(s))||(p.pillarPrefix||'').toLowerCase().includes(s)||p.location.toLowerCase().includes(s)||(p.firmName||'').toLowerCase().includes(s);
+    return ms&&(!q||p.quarter===q)&&(!y||p.year===Number(y))&&(!st||p.status===st);
+  });
+  document.getElementById('pa-badge').textContent=pillarApps.length+' records';
+  document.getElementById('pa-count-label').textContent=`Showing ${f.length} of ${pillarApps.length} records`;
+  document.getElementById('pa-tbody').innerHTML=f.length===0
+    ?'<tr><td colspan="13" class="empty-state">No records match your filters</td></tr>'
+    :f.map((p,i)=>`<tr style="animation:fadeUp .2s ease ${i*25}ms both">
+      <td><span class="plan-no">${p.planNumber}</span></td>
+      <td style="font-size:12px;font-weight:500;white-space:nowrap">${p.surveyorName}</td>
+      <td><span class="reg-no">${p.surveyorRegNo||'—'}</span></td>
+      <td class="td-loc">${p.firmName||'—'}</td>
+      <td style="font-family:var(--mono);font-size:12px;font-weight:500;text-align:center">${p.pillarsRequested}</td>
+      <td>${pillars(p.pillarNumbers||[])}</td>
+      <td class="td-mono">${(p.estimatedArea||0).toLocaleString()}</td>
+      <td class="td-loc">${p.location}</td>
+      <td class="td-muted">${p.lga}</td>
+      <td><span class="pill ${qPill(p.quarter)}">${p.quarter.split(' ')[0]}</span></td>
+      <td style="font-family:var(--mono);font-size:11px;color:var(--muted)">${p.dateApplied||'—'}</td>
+      <td><span class="pill ${statusPill(p.status)}">${p.status}</span></td>
+      <td><button class="btn btn-ghost btn-sm" onclick="quickCompare('${p.planNumber}')"><svg viewBox="0 0 24 24"><path d="M18 20V10M12 20V4M6 20v-6"/></svg> Compare</button></td>
+    </tr>`).join('');
+}
+
+// ══ SAVE FORMS ══
+function saveWL(e){
+  e.preventDefault();
+  const pillarsRaw=(document.getElementById('wlf-pillars').value||'').split(',').map(s=>s.trim()).filter(Boolean);
+  workLogs.push({
+    id:uid(),
+    planNumber:document.getElementById('wlf-plan').value.trim().replace(/\s/g,''),
+    ownerName:document.getElementById('wlf-owner').value,
+    surveyorName:document.getElementById('wlf-surv').value,
+    surveyorRegNo:document.getElementById('wlf-reg').value,
+    firmName:document.getElementById('wlf-firm').value,
+    pillarPrefix:document.getElementById('wlf-prefix').value,
+    pillarsUsed:Number(document.getElementById('wlf-pcount').value)||0,
+    pillarNumbers:pillarsRaw,
+    actualArea:parseFloat(document.getElementById('wlf-area').value)||0,
+    location:document.getElementById('wlf-addr').value,
+    lga:document.getElementById('wlf-lga').value,
+    coordinateSystem:document.getElementById('wlf-coord').value,
+    utmReference:document.getElementById('wlf-utm').value,
+    scale:document.getElementById('wlf-scale').value,
+    quarter:document.getElementById('wlf-q').value,
+    year:Number(document.getElementById('wlf-yr').value),
+    dateOfSurvey:document.getElementById('wlf-dos').value,
+    dateSigned:document.getElementById('wlf-dss').value,
+  });
+  document.getElementById('wlf').reset();
+  closeForm('wl-form');
+  renderWL();
+  renderDash();
+  showToast('Work log entry saved successfully');
+}
+
+function savePA(e){
+  e.preventDefault();
+  const pillarsRaw=(document.getElementById('paf-pillars').value||'').split(',').map(s=>s.trim()).filter(Boolean);
+  pillarApps.push({
+    id:uid(),
+    planNumber:document.getElementById('paf-plan').value.trim().replace(/\s/g,''),
+    surveyorName:document.getElementById('paf-surv').value,
+    surveyorRegNo:document.getElementById('paf-reg').value,
+    firmName:document.getElementById('paf-firm').value,
+    pillarPrefix:document.getElementById('paf-prefix').value,
+    pillarsRequested:Number(document.getElementById('paf-pcount').value)||0,
+    pillarNumbers:pillarsRaw,
+    estimatedArea:parseFloat(document.getElementById('paf-area').value)||0,
+    location:document.getElementById('paf-addr').value,
+    lga:document.getElementById('paf-lga').value,
+    quarter:document.getElementById('paf-q').value,
+    year:Number(document.getElementById('paf-yr').value),
+    dateApplied:document.getElementById('paf-date').value,
+    status:'Pending',
+  });
+  document.getElementById('paf').reset();
+  closeForm('pa-form');
+  renderPA();
+  renderDash();
+  showToast('Pillar application saved successfully');
+}
+
+// ══ COMPARE ══
+function renderQuickPills(){
+  document.getElementById('cmp-quick').innerHTML=
+    pillarApps.slice(0,4).map(p=>`<button class="quick-pill" onclick="quickCompare('${p.planNumber}')">${p.planNumber}</button>`).join('')+
+    '<span class="quick-label">Quick select</span>';
+}
+
+function quickCompare(plan){
+  showPage('compare');
+  document.getElementById('cmp-input').value=plan;
+  doCompare();
+}
+
+function doCompare(){
+  const raw=document.getElementById('cmp-input').value.trim();
+  const key=raw.toLowerCase().replace(/\s/g,'');
+  if(!key){document.getElementById('cmp-result').innerHTML='';return;}
+
+  // Search by plan number OR by pillar number
+  const pa=pillarApps.find(p=>p.planNumber.toLowerCase().replace(/\s/g,'')=== key || (p.pillarNumbers||[]).some(n=>n.toLowerCase()===key));
+  const wl=workLogs.find(w=>w.planNumber.toLowerCase().replace(/\s/g,'')=== key || (w.pillarNumbers||[]).some(n=>n.toLowerCase()===key));
+
+  if(!pa && !wl){
+    document.getElementById('cmp-result').innerHTML=`<div class="no-result"><div class="no-result-title">No records found for "${raw}"</div><div class="no-result-sub">Try the plan number format KW/3465/47/2024 or a pillar number like J6169AD</div></div>`;
+    return;
+  }
+
+  const planNo=pa?.planNumber||wl?.planNumber||raw;
+  // Discrepancy logic
+  const areaDiff = pa&&wl ? Math.abs(pa.estimatedArea-wl.actualArea) : 0;
+  const areaPct  = pa&&wl ? (areaDiff/pa.estimatedArea*100) : 0;
+  const areaT    = !pa||!wl?'neutral':areaPct>5?'flag':areaPct>0?'warn':'ok';
+  const pillarD  = pa&&wl ? pa.pillarsRequested-wl.pillarsUsed : 0;
+  const pillarT  = !pa||!wl?'neutral':pillarD>0?'warn':pillarD<0?'flag':'ok';
+  const survT    = !pa||!wl?'neutral':pa.surveyorRegNo===wl.surveyorRegNo?'ok':'flag';
+  const locT     = !pa||!wl?'neutral':pa.location.toLowerCase()===wl.location.toLowerCase()?'ok':'warn';
+  const qT       = !pa||!wl?'neutral':pa.quarter===wl.quarter?'ok':'warn';
+  const types    = [areaT,pillarT,survT,locT,qT];
+  const flags    = types.filter(t=>t==='flag').length;
+  const warns    = types.filter(t=>t==='warn').length;
+  const oks      = types.filter(t=>t==='ok').length;
+
+  const cIcon=(t)=>{
+    if(t==='ok') return`<svg viewBox="0 0 24 24" style="stroke:var(--bright)"><path d="M22 11.08V12a10 10 0 11-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>`;
+    if(t==='warn') return`<svg viewBox="0 0 24 24" style="stroke:var(--amber)"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>`;
+    if(t==='flag') return`<svg viewBox="0 0 24 24" style="stroke:var(--red)"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>`;
+    return'';
+  };
+
+  const row=(field,left,right,t)=>`
+    <div class="cmp-field">${field}</div>
+    <div class="cmp-cell ${t}">${left}</div>
+    <div class="cmp-mid ${t}"><div class="cmp-icon">${cIcon(t)}</div></div>
+    <div class="cmp-cell ${t}">${right}</div>`;
+
+  document.getElementById('cmp-result').innerHTML=`
+    <div style="animation:fadeUp .3s ease forwards">
+      <div class="cmp-badges">
+        <span style="font-family:var(--mono);font-size:12px;color:var(--muted)">Plan: <strong style="color:var(--blue)">${planNo}</strong></span>
+        ${flags?`<span class="cmp-badge badge-flag"><svg style="width:13px;height:13px;stroke:var(--red);fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>${flags} discrepanc${flags>1?'ies':'y'}</span>`:''}
+        ${warns?`<span class="cmp-badge badge-warn"><svg style="width:13px;height:13px;stroke:var(--amber);fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round" viewBox="0 0 24 24"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/></svg>${warns} change${warns>1?'s':''}</span>`:''}
+        ${oks?`<span class="cmp-badge badge-ok"><svg style="width:13px;height:13px;stroke:var(--bright);fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round" viewBox="0 0 24 24"><path d="M22 11.08V12a10 10 0 11-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>${oks} match${oks>1?'es':''}</span>`:''}
+        ${!pa?'<span class="cmp-badge badge-info">No application record</span>':''}
+        ${!wl?'<span class="cmp-badge badge-info">No work log yet</span>':''}
+      </div>
+      <div class="cmp-grid" style="margin-top:12px">
+        <div class="cmp-col-heads">
+          <div class="cmp-col-head field-head">Field</div>
+          <div class="cmp-col-head db1-head">Application Record — DB 1</div>
+          <div class="cmp-col-head mid-head"></div>
+          <div class="cmp-col-head db2-head">Completed Work Log — DB 2</div>
+        </div>
+        <div class="cmp-rows">
+          ${row('Plan number', pa?.planNumber||'—', wl?.planNumber||'—', pa&&wl&&pa.planNumber===wl.planNumber?'ok':'neutral')}
+          ${row('Surveyor', pa?`${pa.surveyorName} (Reg. ${pa.surveyorRegNo})`:'—', wl?`${wl.surveyorName} (Reg. ${wl.surveyorRegNo})`:'—', survT)}
+          ${row('Firm', pa?.firmName||'—', wl?.firmName||'—', pa&&wl&&pa.firmName===wl.firmName?'ok':'neutral')}
+          ${row('Pillars', pa?`${pa.pillarsRequested} requested — ${(pa.pillarNumbers||[]).join(', ')}`:'—', wl?`${wl.pillarsUsed} used — ${(wl.pillarNumbers||[]).join(', ')}`:'—', pillarT)}
+          ${row('Area', pa?`${pa.estimatedArea.toLocaleString()} sqm (estimated)`:'—', wl?`${wl.actualArea.toLocaleString()} sqm (actual)`:'—', areaT)}
+          ${row('Location', pa?.location||'—', wl?.location||'—', locT)}
+          ${row('LGA', pa?.lga||'—', wl?.lga||'—', pa&&wl&&pa.lga===wl.lga?'ok':'warn')}
+          ${row('Quarter', pa?.quarter||'—', wl?.quarter||'—', qT)}
+          ${row('Date', pa?`Applied: ${pa.dateApplied}`:'—', wl?`Signed: ${wl.dateSigned}`:'—', 'neutral')}
+        </div>
+      </div>
+      <div class="findings">
+        <div class="findings-head">Audit Summary</div>
+        ${pa&&wl&&areaPct>0?`<div class="finding-row"><div class="f-dot ${areaPct>5?'f-dot-red':'f-dot-amber'}"></div><div><strong>Area discrepancy:</strong> ${pa.estimatedArea.toLocaleString()} sqm applied vs ${wl.actualArea.toLocaleString()} sqm delivered — difference of ${areaDiff.toFixed(3)} sqm (${areaPct.toFixed(1)}% ${wl.actualArea<pa.estimatedArea?'reduction':'increase'})</div></div>`:''}
+        ${pa&&wl&&pillarD!==0?`<div class="finding-row"><div class="f-dot f-dot-amber"></div><div><strong>Pillar count ${pillarD>0?'reduced':'exceeded'}:</strong> ${pa.pillarsRequested} requested, ${wl.pillarsUsed} used — ${Math.abs(pillarD)} pillar${Math.abs(pillarD)>1?'s':''} ${pillarD>0?'unaccounted for':'over allocation'}</div></div>`:''}
+        ${pa&&wl&&survT==='flag'?`<div class="finding-row"><div class="f-dot f-dot-red"></div><div><strong>Surveyor mismatch:</strong> Registration numbers differ between application and completed plan — requires investigation</div></div>`:''}
+        ${pa&&wl&&flags===0&&warns===0?`<div class="finding-row"><div class="f-dot f-dot-green"></div><div>All key fields match — no discrepancies detected</div></div>`:''}
+        ${!pa||!wl?`<div class="finding-row"><div class="f-dot" style="background:var(--hint)"></div><div>${!pa&&!wl?'No records found.':`${!pa?'Application record not yet entered — work log exists only.':'Work log not yet submitted — application on record, awaiting completion.'}`}</div></div>`:''}
+      </div>
+    </div>`;
+}
+
+// ══ EXPORT CSV ══
+function exportCSV(type){
+  const data = type==='wl' ? workLogs : pillarApps;
+  if(!data.length){showToast('No records to export');return;}
+  const keys=Object.keys(data[0]).filter(k=>k!=='id');
+  const csv=[keys.join(','),...data.map(r=>keys.map(k=>{const v=r[k];return Array.isArray(v)?`"${v.join(', ')}"`:typeof v==='string'&&v.includes(',')?`"${v}"`:v;}).join(','))].join('\n');
+  const a=document.createElement('a');a.href='data:text/csv;charset=utf-8,'+encodeURIComponent(csv);
+  a.download=`SGIS_${type==='wl'?'WorkLog':'PillarApps'}_${new Date().toISOString().slice(0,10)}.csv`;
+  a.click();
+  showToast('CSV exported successfully');
+}
+
+// ══ TOAST ══
+function showToast(msg){
+  const t=document.createElement('div');
+  t.style.cssText='position:fixed;bottom:28px;right:28px;background:var(--forest);color:#a8d5b5;padding:12px 20px;border-radius:10px;font-size:13px;font-family:var(--sans);z-index:999;animation:fadeUp .25s ease;box-shadow:0 4px 20px rgba(0,0,0,.3)';
+  t.textContent='✓  '+msg;
+  document.body.appendChild(t);
+  setTimeout(()=>t.remove(),2800);
+}
+
+// ══ INIT ══
+renderDash();
+renderQuickPills();
+</script>
+</body></html>
